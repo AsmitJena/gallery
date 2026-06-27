@@ -1,26 +1,24 @@
 import { supabase } from '@/lib/supabase'
+import Gallery from './Gallery'
 
 export default async function Home() {
-  const { data: files, error } = await supabase.storage.from('Media').list()
+  const { data: countryFolders } = await supabase.storage.from('Media').list('countries')
+  const countries = countryFolders?.filter(item => item.id === null).map(f => f.name) || []
 
-  console.log('FILES:', files)
-  console.log('ERROR:', error)
-
-  const media = files
-    ?.filter(f => !f.name.startsWith('.'))
-    .map(f => ({
-      name: f.name,
-      url: supabase.storage.from('Media').getPublicUrl(f.name).data.publicUrl,
-      isVideo: /\.(mp4|mov|webm)$/i.test(f.name)
-    }))
-
-  return (
-    <main style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', padding: '2rem' }}>
-      {media?.map(item => (
-        item.isVideo
-          ? <video key={item.name} src={item.url} controls width="100%" />
-          : <img key={item.name} src={item.url} alt={item.name} width="100%" />
-      ))}
-    </main>
+  const sections = await Promise.all(
+    countries.map(async (country) => {
+      const path = `countries/${country}`
+      const { data: files } = await supabase.storage.from('Media').list(path)
+      const media = (files || [])
+        .filter(f => !f.name.startsWith('.'))
+        .map(f => ({
+          name: f.name,
+          url: supabase.storage.from('Media').getPublicUrl(`${path}/${f.name}`).data.publicUrl,
+          isVideo: /\.(mp4|mov|webm)$/i.test(f.name)
+        }))
+      return { folder: country, media }
+    })
   )
+
+  return <Gallery sections={sections} />
 }
